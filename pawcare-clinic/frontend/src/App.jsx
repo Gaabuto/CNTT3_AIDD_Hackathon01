@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { createStay, fetchHealth, fetchStays } from "./api/staysApi";
+import { cancelStay, createStay, fetchHealth, fetchStays } from "./api/staysApi";
 
 const INITIAL_FORM = {
   petName: "",
@@ -14,13 +14,14 @@ export default function App() {
   const [stays, setStays] = useState([]);
   const [form, setForm] = useState(INITIAL_FORM);
   const [statusFilter, setStatusFilter] = useState("");
+  const [nameFilter, setNameFilter] = useState("");
   const [banner, setBanner] = useState(null);
 
-  async function refreshList(nextStatus = statusFilter) {
+  async function refreshList(nextStatus = statusFilter, nextName = nameFilter) {
     try {
       const [healthData, staysData] = await Promise.all([
         fetchHealth(),
-        fetchStays({ status: nextStatus }),
+        fetchStays({ status: nextStatus, name: nextName }),
       ]);
       setToday(healthData.today);
       setStays(staysData.stays);
@@ -30,7 +31,20 @@ export default function App() {
   }
 
   useEffect(() => {
-    refreshList();
+    async function loadInitialData() {
+      try {
+        const [healthData, staysData] = await Promise.all([
+          fetchHealth(),
+          fetchStays(),
+        ]);
+        setToday(healthData.today);
+        setStays(staysData.stays);
+      } catch (err) {
+        setBanner({ type: "err", text: err.message });
+      }
+    }
+
+    loadInitialData();
   }, []);
 
   async function handleCreate(event) {
@@ -39,6 +53,16 @@ export default function App() {
       const data = await createStay({ ...form, nights: Number(form.nights) });
       setBanner({ type: "ok", text: `Đã tạo đơn #${data.stay.id}` });
       setForm(INITIAL_FORM);
+      await refreshList();
+    } catch (err) {
+      setBanner({ type: "err", text: err.message });
+    }
+  }
+
+  async function handleCancel(stayId) {
+    try {
+      await cancelStay(stayId);
+      setBanner({ type: "ok", text: `Đã hủy đơn #${stayId}` });
       await refreshList();
     } catch (err) {
       setBanner({ type: "err", text: err.message });
@@ -95,13 +119,20 @@ export default function App() {
       <div className="card">
         <h3>Danh sách đơn lưu trú</h3>
         <div className="filter-row">
+          <input
+            type="search"
+            placeholder="Tìm tên thú cưng"
+            aria-label="Lọc theo tên thú cưng"
+            value={nameFilter}
+            onChange={(e) => setNameFilter(e.target.value)}
+          />
           <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
             <option value="">Tất cả trạng thái</option>
             <option value="BOOKED">BOOKED</option>
             <option value="CANCELLED">CANCELLED</option>
             <option value="COMPLETED">COMPLETED</option>
           </select>
-          <button type="button" onClick={() => refreshList(statusFilter)}>
+          <button type="button" onClick={() => refreshList(statusFilter, nameFilter)}>
             Lọc
           </button>
         </div>
@@ -119,6 +150,7 @@ export default function App() {
               <th>Phí đổi</th>
               <th>Số lần đổi</th>
               <th>Trạng thái</th>
+              <th>Thao tác</th>
             </tr>
           </thead>
           <tbody>
@@ -134,6 +166,16 @@ export default function App() {
                 <td>{(stay.totalFee || 0).toLocaleString("vi-VN")}</td>
                 <td>{stay.rescheduleCount || 0}</td>
                 <td>{stay.status}</td>
+                <td>
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={stay.status !== "BOOKED"}
+                    onClick={() => handleCancel(stay.id)}
+                  >
+                    Hủy
+                  </button>
+                </td>
               </tr>
             ))}
           </tbody>

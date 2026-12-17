@@ -25,6 +25,7 @@ h1 { color: #b91c1c; margin-bottom: 4px; }
   gap: 10px;
   margin-bottom: 12px;
 }
+.filter-row input { min-width: 220px; }
 input, select, button {
   padding: 8px 10px;
   border: 1px solid #cbd5e1;
@@ -39,6 +40,7 @@ button {
   font-weight: 600;
 }
 button.secondary { background: #475569; margin-right: 4px; }
+button:disabled { background: #94a3b8; cursor: not-allowed; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td { padding: 8px 10px; border-bottom: 1px solid #e2e8f0; text-align: left; }
 th { background: #f1f5f9; }
