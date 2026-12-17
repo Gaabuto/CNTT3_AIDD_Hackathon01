@@ -27,7 +27,7 @@ public class Stay {
   private int nights;
 
   @Column(name = "total_price", nullable = false)
-  private int totalPrice;
+  private long totalPrice;
 
   @Enumerated(EnumType.STRING)
   @Column(nullable = false, length = 20)
@@ -37,13 +37,13 @@ public class Stay {
   private int rescheduleCount = 0;
 
   @Column(name = "total_fee", nullable = false)
-  private int totalFee = 0;
+  private long totalFee = 0;
 
   @Column(nullable = false)
-  private int discount = 0;
+  private long discount = 0;
 
   @Column(name = "final_amount", nullable = false)
-  private int finalAmount = 0;
+  private long finalAmount = 0;
 
   @Column(name = "completed_date")
   private LocalDate completedDate;
@@ -66,8 +66,8 @@ public class Stay {
   public int getNights() { return nights; }
   public void setNights(int nights) { this.nights = nights; }
 
-  public int getTotalPrice() { return totalPrice; }
-  public void setTotalPrice(int totalPrice) { this.totalPrice = totalPrice; }
+  public long getTotalPrice() { return totalPrice; }
+  public void setTotalPrice(long totalPrice) { this.totalPrice = totalPrice; }
 
   public StayStatus getStatus() { return status; }
   public void setStatus(StayStatus status) { this.status = status; }
@@ -75,14 +75,14 @@ public class Stay {
   public int getRescheduleCount() { return rescheduleCount; }
   public void setRescheduleCount(int rescheduleCount) { this.rescheduleCount = rescheduleCount; }
 
-  public int getTotalFee() { return totalFee; }
-  public void setTotalFee(int totalFee) { this.totalFee = totalFee; }
+  public long getTotalFee() { return totalFee; }
+  public void setTotalFee(long totalFee) { this.totalFee = totalFee; }
 
-  public int getDiscount() { return discount; }
-  public void setDiscount(int discount) { this.discount = discount; }
+  public long getDiscount() { return discount; }
+  public void setDiscount(long discount) { this.discount = discount; }
 
-  public int getFinalAmount() { return finalAmount; }
-  public void setFinalAmount(int finalAmount) { this.finalAmount = finalAmount; }
+  public long getFinalAmount() { return finalAmount; }
+  public void setFinalAmount(long finalAmount) { this.finalAmount = finalAmount; }
 
   public LocalDate getCompletedDate() { return completedDate; }
   public void setCompletedDate(LocalDate completedDate) { this.completedDate = completedDate; }

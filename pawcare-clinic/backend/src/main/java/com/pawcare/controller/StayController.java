@@ -1,6 +1,8 @@
 package com.pawcare.controller;
 
 import com.pawcare.dto.CreateStayRequest;
+import com.pawcare.dto.RescheduleStayRequest;
+import com.pawcare.model.RescheduleHistory;
 import com.pawcare.model.Stay;
 import com.pawcare.service.StayService;
 import java.util.List;
@@ -29,6 +31,18 @@ public class StayController {
   public ResponseEntity<Map<String, Stay>> cancelStay(@PathVariable Long id) {
     Stay cancelled = stayService.cancelStay(id);
     return ResponseEntity.ok(Map.of("stay", cancelled));
+  }
+
+  @PostMapping("/{id}/reschedule")
+  public Map<String, Object> rescheduleStay(
+      @PathVariable Long id,
+      @RequestBody RescheduleStayRequest request) {
+    return stayService.rescheduleStay(id, request);
+  }
+
+  @GetMapping("/{id}/history")
+  public Map<String, List<RescheduleHistory>> getRescheduleHistory(@PathVariable Long id) {
+    return Map.of("history", stayService.getRescheduleHistory(id));
   }
 
   @PostMapping
