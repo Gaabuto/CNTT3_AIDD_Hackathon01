@@ -19,8 +19,16 @@ public class StayController {
   }
 
   @GetMapping
-  public Map<String, List<Stay>> listStays(@RequestParam(required = false) String status) {
-    return Map.of("stays", stayService.listStays(status));
+  public Map<String, List<Stay>> listStays(
+      @RequestParam(required = false) String status,
+      @RequestParam(required = false) String name) {
+    return Map.of("stays", stayService.listStays(status, name));
+  }
+
+  @PostMapping("/{id}/cancel")
+  public ResponseEntity<Map<String, Stay>> cancelStay(@PathVariable Long id) {
+    Stay cancelled = stayService.cancelStay(id);
+    return ResponseEntity.ok(Map.of("stay", cancelled));
   }
 
   @PostMapping

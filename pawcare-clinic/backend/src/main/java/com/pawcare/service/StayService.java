@@ -42,13 +42,37 @@ public class StayService {
     }
   }
 
-  public List<Stay> listStays(String statusFilter) {
+  public List<Stay> listStays(String statusFilter, String nameFilter) {
     List<Stay> stays = stayRepository.findAllByOrderByIdAsc();
     if (statusFilter != null && !statusFilter.isEmpty()) {
-      StayStatus targetStatus = StayStatus.valueOf(statusFilter);
+      StayStatus targetStatus;
+      try {
+        targetStatus = StayStatus.valueOf(statusFilter.trim());
+      } catch (IllegalArgumentException ex) {
+        throw new ApiException(HttpStatus.BAD_REQUEST, "Invalid status");
+      }
       stays = stays.stream().filter(stay -> stay.getStatus() == targetStatus).toList();
     }
+    if (nameFilter != null && !nameFilter.trim().isEmpty()) {
+      String trimmedName = nameFilter.trim();
+      String normalizedName = trimmedName.toLowerCase(java.util.Locale.ROOT);
+      stays = stays.stream()
+          .filter(stay -> stay.getPetName()
+              .toLowerCase(java.util.Locale.ROOT)
+              .contains(normalizedName))
+          .toList();
+    }
     return stays;
+  }
+
+  public Stay cancelStay(Long id) {
+    Stay stay = stayRepository.findById(id)
+        .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Stay not found"));
+    if (stay.getStatus() != StayStatus.BOOKED) {
+      throw new ApiException(HttpStatus.CONFLICT, "Only BOOKED stays can be cancelled");
+    }
+    stay.setStatus(StayStatus.CANCELLED);
+    return stayRepository.save(stay);
   }
 
   public Stay createStay(CreateStayRequest request) {
