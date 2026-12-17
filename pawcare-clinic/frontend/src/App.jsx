@@ -1,5 +1,12 @@
-import { useEffect, useState } from "react";
-import { cancelStay, createStay, fetchHealth, fetchStays } from "./api/staysApi";
+import { Fragment, useEffect, useState } from "react";
+import {
+  cancelStay,
+  createStay,
+  fetchHealth,
+  fetchRescheduleHistory,
+  fetchStays,
+  rescheduleStay,
+} from "./api/staysApi";
 
 const INITIAL_FORM = {
   petName: "",
@@ -16,6 +23,10 @@ export default function App() {
   const [statusFilter, setStatusFilter] = useState("");
   const [nameFilter, setNameFilter] = useState("");
   const [banner, setBanner] = useState(null);
+  const [rescheduleDates, setRescheduleDates] = useState({});
+  const [expandedHistoryId, setExpandedHistoryId] = useState(null);
+  const [historyByStay, setHistoryByStay] = useState({});
+  const [loadingHistoryId, setLoadingHistoryId] = useState(null);
 
   async function refreshList(nextStatus = statusFilter, nextName = nameFilter) {
     try {
@@ -67,6 +78,47 @@ export default function App() {
     } catch (err) {
       setBanner({ type: "err", text: err.message });
     }
+  }
+
+  async function handleReschedule(event, stayId) {
+    event.preventDefault();
+    const newDate = rescheduleDates[stayId] || "";
+    try {
+      const data = await rescheduleStay(stayId, newDate);
+      setBanner({ type: "ok", text: `Đã đổi lịch đơn #${stayId}; phí: ${data.fee.toLocaleString("vi-VN")} VND` });
+      setHistoryByStay((current) => {
+        const next = { ...current };
+        delete next[stayId];
+        return next;
+      });
+      await refreshList();
+      if (expandedHistoryId === stayId) {
+        await loadHistory(stayId);
+      }
+    } catch (err) {
+      setBanner({ type: "err", text: err.message });
+    }
+  }
+
+  async function loadHistory(stayId) {
+    setLoadingHistoryId(stayId);
+    try {
+      const data = await fetchRescheduleHistory(stayId);
+      setHistoryByStay((current) => ({ ...current, [stayId]: data.history }));
+    } catch (err) {
+      setBanner({ type: "err", text: err.message });
+    } finally {
+      setLoadingHistoryId(null);
+    }
+  }
+
+  async function toggleHistory(stayId) {
+    if (expandedHistoryId === stayId) {
+      setExpandedHistoryId(null);
+      return;
+    }
+    setExpandedHistoryId(stayId);
+    await loadHistory(stayId);
   }
 
   return (
@@ -155,7 +207,8 @@ export default function App() {
           </thead>
           <tbody>
             {stays.map((stay) => (
-              <tr key={stay.id}>
+              <Fragment key={stay.id}>
+              <tr>
                 <td>{stay.id}</td>
                 <td>{stay.petName}</td>
                 <td>{stay.ownerName}</td>
@@ -167,16 +220,61 @@ export default function App() {
                 <td>{stay.rescheduleCount || 0}</td>
                 <td>{stay.status}</td>
                 <td>
+                  {stay.status === "BOOKED" && (
+                    <>
+                      <form className="row-action-form" onSubmit={(event) => handleReschedule(event, stay.id)}>
+                        <input
+                          type="date"
+                          aria-label={`Ngày đổi lịch đơn ${stay.id}`}
+                          value={rescheduleDates[stay.id] || ""}
+                          onChange={(event) => setRescheduleDates({
+                            ...rescheduleDates,
+                            [stay.id]: event.target.value,
+                          })}
+                          required
+                        />
+                        <button type="submit" className="secondary">Reschedule</button>
+                      </form>
+                      <button
+                        type="button"
+                        className="secondary"
+                        onClick={() => handleCancel(stay.id)}
+                      >
+                        Hủy
+                      </button>
+                    </>
+                  )}
                   <button
                     type="button"
                     className="secondary"
-                    disabled={stay.status !== "BOOKED"}
-                    onClick={() => handleCancel(stay.id)}
+                    onClick={() => toggleHistory(stay.id)}
                   >
-                    Hủy
+                    {expandedHistoryId === stay.id ? "Hide history" : "History"}
                   </button>
                 </td>
               </tr>
+              {expandedHistoryId === stay.id && (
+                <tr>
+                  <td colSpan="11" className="history-cell">
+                    <strong>Lịch sử đổi lịch - đơn #{stay.id}</strong>
+                    {loadingHistoryId === stay.id ? (
+                      <p>Đang tải...</p>
+                    ) : historyByStay[stay.id]?.length ? (
+                      <ul className="history-list">
+                        {historyByStay[stay.id].map((history) => (
+                          <li key={history.id}>
+                            {history.oldDate} → {history.newDate}; báo trước {history.noticeDays} ngày;
+                            phí {history.fee.toLocaleString("vi-VN")} VND; tạo ngày {history.createdDate}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p>Chưa có lịch sử đổi lịch.</p>
+                    )}
+                  </td>
+                </tr>
+              )}
+              </Fragment>
             ))}
           </tbody>
         </table>
