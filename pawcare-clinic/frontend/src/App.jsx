@@ -1,7 +1,9 @@
 import { Fragment, useEffect, useState } from "react";
 import {
   cancelStay,
+  completeStay,
   createStay,
+  fetchDailyReport,
   fetchHealth,
   fetchRescheduleHistory,
   fetchStays,
@@ -27,6 +29,9 @@ export default function App() {
   const [expandedHistoryId, setExpandedHistoryId] = useState(null);
   const [historyByStay, setHistoryByStay] = useState({});
   const [loadingHistoryId, setLoadingHistoryId] = useState(null);
+  const [loyaltyCodes, setLoyaltyCodes] = useState({});
+  const [reportDate, setReportDate] = useState("");
+  const [dailyReport, setDailyReport] = useState(null);
 
   async function refreshList(nextStatus = statusFilter, nextName = nameFilter) {
     try {
@@ -119,6 +124,32 @@ export default function App() {
     }
     setExpandedHistoryId(stayId);
     await loadHistory(stayId);
+  }
+
+  async function handleComplete(stayId) {
+    try {
+      const data = await completeStay(stayId, loyaltyCodes[stayId] || "");
+      const { discount, finalAmount } = data.stay;
+      setBanner({
+        type: "ok",
+        text: `Đã hoàn tất đơn #${stayId}; giảm giá: ${discount.toLocaleString("vi-VN")} VND; tổng thanh toán: ${finalAmount.toLocaleString("vi-VN")} VND`,
+      });
+      await refreshList();
+    } catch (err) {
+      setBanner({ type: "err", text: err.message });
+    }
+  }
+
+  async function handleDailyReport(event) {
+    event.preventDefault();
+    try {
+      const data = await fetchDailyReport(reportDate);
+      setDailyReport(data);
+      setBanner(null);
+    } catch (err) {
+      setDailyReport(null);
+      setBanner({ type: "err", text: err.message });
+    }
   }
 
   return (
@@ -242,6 +273,25 @@ export default function App() {
                       >
                         Hủy
                       </button>
+                      <div className="complete-action">
+                        <input
+                          type="text"
+                          placeholder="Mã loyalty (không bắt buộc)"
+                          aria-label={`Mã loyalty đơn ${stay.id}`}
+                          value={loyaltyCodes[stay.id] || ""}
+                          onChange={(event) => setLoyaltyCodes({
+                            ...loyaltyCodes,
+                            [stay.id]: event.target.value,
+                          })}
+                        />
+                        <button
+                          type="button"
+                          className="secondary"
+                          onClick={() => handleComplete(stay.id)}
+                        >
+                          Complete
+                        </button>
+                      </div>
                     </>
                   )}
                   <button
@@ -278,6 +328,39 @@ export default function App() {
             ))}
           </tbody>
         </table>
+      </div>
+
+      <div className="card">
+        <h3>Daily report</h3>
+        <form className="filter-row" onSubmit={handleDailyReport}>
+          <input
+            type="date"
+            aria-label="Ngày báo cáo"
+            value={reportDate}
+            onChange={(event) => setReportDate(event.target.value)}
+          />
+          <button type="submit">Xem báo cáo</button>
+        </form>
+        {dailyReport && (
+          <div className="report-results">
+            <h4>Báo cáo ngày {dailyReport.date}</h4>
+            <div className="report-grid">
+              {["SMALL", "LARGE"].map((kennelType) => (
+                <div key={kennelType}>
+                  <strong>{kennelType}</strong>
+                  <p>Đã đặt: {dailyReport.capacity[kennelType].booked}</p>
+                  <p>Còn trống: {dailyReport.capacity[kennelType].remaining}</p>
+                </div>
+              ))}
+            </div>
+            <h4>Doanh thu</h4>
+            <p>Số đơn hoàn tất: {dailyReport.revenue.count}</p>
+            <p>Tổng giá: {dailyReport.revenue.totalPrice.toLocaleString("vi-VN")} VND</p>
+            <p>Tổng phí: {dailyReport.revenue.totalFee.toLocaleString("vi-VN")} VND</p>
+            <p>Giảm giá: {dailyReport.revenue.discount.toLocaleString("vi-VN")} VND</p>
+            <p>Tổng thanh toán: {dailyReport.revenue.finalAmount.toLocaleString("vi-VN")} VND</p>
+          </div>
+        )}
       </div>
     </div>
   );

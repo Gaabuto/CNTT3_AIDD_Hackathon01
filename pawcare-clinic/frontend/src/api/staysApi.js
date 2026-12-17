@@ -49,3 +49,20 @@ export async function rescheduleStay(id, newDate) {
 export async function fetchRescheduleHistory(id) {
   return parseResponse(await fetch(`/api/stays/${id}/history`));
 }
+
+export async function completeStay(id, loyaltyCode) {
+  const payload = {};
+  if (loyaltyCode.trim()) payload.loyaltyCode = loyaltyCode.trim();
+  return parseResponse(
+    await fetch(`/api/stays/${id}/complete`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    })
+  );
+}
+
+export async function fetchDailyReport(date) {
+  const query = date ? `?date=${encodeURIComponent(date)}` : "";
+  return parseResponse(await fetch(`/api/reports/daily${query}`));
+}
