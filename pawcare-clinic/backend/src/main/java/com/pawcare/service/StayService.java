@@ -1,5 +1,6 @@
 package com.pawcare.service;
 
+import com.pawcare.dto.CompleteStayRequest;
 import com.pawcare.dto.CreateStayRequest;
 import com.pawcare.dto.RescheduleStayRequest;
 import com.pawcare.exception.ApiException;
@@ -12,6 +13,7 @@ import com.pawcare.repository.StayRepository;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
@@ -155,6 +157,72 @@ public class StayService {
       throw new ApiException(HttpStatus.NOT_FOUND, "Stay not found");
     }
     return rescheduleHistoryRepository.findByStayIdOrderByIdAsc(id);
+  }
+
+  @Transactional
+  public Stay completeStay(Long id, CompleteStayRequest request) {
+    Stay stay = stayRepository.findById(id)
+        .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Stay not found"));
+    if (stay.getStatus() != StayStatus.BOOKED) {
+      throw new ApiException(HttpStatus.CONFLICT, "Only BOOKED stays can be completed");
+    }
+
+    LocalDate today = getToday();
+    if (stay.getCheckInDate().isAfter(today)) {
+      throw new ApiException(HttpStatus.CONFLICT, "Cannot complete a stay before its pickup date");
+    }
+
+    String loyaltyCode = request == null || request.getLoyaltyCode() == null
+        ? ""
+        : request.getLoyaltyCode().trim();
+    long discount = 0;
+    if (!loyaltyCode.isEmpty()) {
+      if (!"PAW10".equals(loyaltyCode)) {
+        throw new ApiException(HttpStatus.BAD_REQUEST, "Invalid loyaltyCode");
+      }
+      if (stay.getNights() < 2) {
+        throw new ApiException(HttpStatus.BAD_REQUEST, "PAW10 requires a stay of at least 2 nights");
+      }
+      discount = Math.min(roundPercentage(stay.getTotalPrice(), 10), 100_000);
+    }
+
+    stay.setDiscount(discount);
+    stay.setFinalAmount(stay.getTotalPrice() + stay.getTotalFee() - discount);
+    stay.setStatus(StayStatus.COMPLETED);
+    stay.setCompletedDate(today);
+    return stayRepository.save(stay);
+  }
+
+  public Map<String, Object> getDailyReport(String rawDate) {
+    LocalDate date = parseStrictDate(rawDate, "date");
+    Map<String, Object> capacity = new HashMap<>();
+    for (KennelType kennelType : KennelType.values()) {
+      long booked = stayRepository.findByCheckInDateAndKennelTypeAndStatus(
+          date, kennelType, StayStatus.BOOKED).size();
+      capacity.put(kennelType.name(), Map.of(
+          "booked", booked,
+          "remaining", MAX_CAPACITY_PER_TYPE - booked));
+    }
+
+    List<Stay> completedStays = stayRepository.findByCompletedDateAndStatus(
+        date, StayStatus.COMPLETED);
+    long totalPrice = 0;
+    long totalFee = 0;
+    long discount = 0;
+    long finalAmount = 0;
+    for (Stay stay : completedStays) {
+      totalPrice += stay.getTotalPrice();
+      totalFee += stay.getTotalFee();
+      discount += stay.getDiscount();
+      finalAmount += stay.getFinalAmount();
+    }
+    Map<String, Object> revenue = Map.of(
+        "count", completedStays.size(),
+        "totalPrice", totalPrice,
+        "totalFee", totalFee,
+        "discount", discount,
+        "finalAmount", finalAmount);
+    return Map.of("date", date, "capacity", capacity, "revenue", revenue);
   }
 
   private long roundPercentage(long amount, int percent) {
